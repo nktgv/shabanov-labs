@@ -1,0 +1,178 @@
+@page "/students"
+@using RESTFul.Domain.Entities
+@using RESTFul.Domain.Enums <!-- Нужно для StudentStatus -->
+@using RESTFul.Client.Services
+@inject IStudentService StudentService
+@inject IGroupService GroupService
+
+<PageTitle>Студенты</PageTitle>
+
+<h1>Список студентов</h1>
+
+@if (students == null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ФИО</th>
+                <th>Возраст</th>
+                <th>Email</th>
+                <th>Группа</th>
+                <th>Статус</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var student in students)
+            {
+                <tr>
+                    <!-- Используем метод GetFullName(), который уже есть в модели -->
+                    <td>@student.GetFullName()</td>
+                    <td>@student.GetAge()</td>
+                    <td>@student.Email</td>
+                    <td>@(student.Group?.Name ?? student.GroupId.ToString())</td>
+                    <td>@student.Status</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<hr />
+<h3>Добавить студента</h3>
+
+<EditForm Model="@newStudent" OnValidSubmit="HandleValidSubmit">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <label>Фамилия:</label>
+            <InputText class="form-control" @bind-Value="newStudent.LastName" />
+        </div>
+        <div class="col-md-4 mb-3">
+            <label>Имя:</label>
+            <InputText class="form-control" @bind-Value="newStudent.FirstName" />
+        </div>
+        <div class="col-md-4 mb-3">
+            <label>Отчество (опционально):</label>
+            <InputText class="form-control" @bind-Value="newStudent.MiddleName" />
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label>Email:</label>
+            <InputText class="form-control" @bind-Value="newStudent.Email" />
+        </div>
+        <div class="col-md-6 mb-3">
+            <label>Телефон:</label>
+            <InputText class="form-control" @bind-Value="newStudent.Phone" />
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <label>Дата рождения:</label>
+            <InputDate class="form-control" @bind-Value="newStudent.BirthDate" />
+        </div>
+        <div class="col-md-4 mb-3">
+            <label>Дата зачисления:</label>
+            <InputDate class="form-control" @bind-Value="newStudent.EnrollmentDate" />
+        </div>
+        <div class="col-md-4 mb-3">
+            <label>Статус:</label>
+            <InputSelect class="form-select" @bind-Value="newStudent.Status">
+                @foreach (var status in Enum.GetValues(typeof(StudentStatus)))
+                {
+                    <option value="@status">@status</option>
+                }
+            </InputSelect>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label>Группа:</label>
+        @if (groups == null)
+        {
+            <p><em>Загрузка групп...</em></p>
+        }
+        else
+        {
+            <InputSelect class="form-select" @bind-Value="newStudent.GroupId">
+                <option value="">-- Выберите группу --</option>
+                @foreach (var group in groups)
+                {
+                    <option value="@group.Id">@group.Name (@group.Code)</option>
+                }
+            </InputSelect>
+        }
+    </div>
+
+    <button type="submit" class="btn btn-primary">Сохранить</button>
+</EditForm>
+
+@code {
+    private List<Student>? students;
+    private List<Group>? groups;
+    private Student newStudent = new Student
+    {
+        // Инициализируем дефолтными датами, чтобы в форме не было "0001-01-01"
+        BirthDate = DateTime.Today.AddYears(-18),
+        EnrollmentDate = DateTime.Today
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStudents();
+        await LoadGroups();
+    }
+
+    private async Task LoadStudents()
+    {
+        try
+        {
+            students = await StudentService.GetAllAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка: {ex.Message}");
+        }
+    }
+
+    private async Task LoadGroups()
+    {
+        try
+        {
+            groups = await GroupService.GetAllAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки групп: {ex.Message}");
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            await StudentService.CreateAsync(newStudent);
+
+            // Сброс
+            newStudent = new Student
+            {
+                BirthDate = DateTime.Today.AddYears(-18),
+                EnrollmentDate = DateTime.Today
+            };
+
+            await LoadStudents();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка при сохранении: {ex.Message}");
+        }
+    }
+}
